@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1f6f54">
+<link rel="manifest" href="manifest.json">
+<title>飲食紀錄</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 system-ui,sans-serif;background:#f5f7f4;color:#1d2a24}
+main{max-width:560px;margin:auto;padding:16px 16px 90px}
+section{display:none}section.on{display:block}
+.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px}
+h2{font-size:18px;margin:0 0 10px}
+.big{font-size:38px;font-weight:700;line-height:1.2}
+.sub{color:#5d6b64;font-size:14px}
+label{display:block;margin:10px 0 4px;font-size:14px}
+input,select,textarea{width:100%;padding:11px;font:inherit;border:1px solid #c7d0ca;border-radius:9px;background:#fff}
+input[type=range]{padding:0}
+button,.btn{display:inline-block;padding:11px 15px;border:0;border-radius:9px;background:#1f6f54;color:#fff;font:inherit;cursor:pointer;margin:8px 6px 0 0}
+.alt{background:#e3ebe6;color:#1d2a24}
+button:disabled{opacity:.5}
+.bar{height:10px;background:#e3ebe6;border-radius:5px;overflow:hidden;margin:10px 0}
+.bar div{height:100%;background:#1f6f54}
+.item{border-top:1px solid #e3ebe6;padding:10px 0}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.row button{margin:0;padding:5px 10px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #d5ddd8}
+nav button{flex:1;margin:0;border-radius:0;background:none;color:#5d6b64;padding:16px}
+nav button.on{color:#1f6f54;font-weight:700}
+#preview{max-width:100%;border-radius:9px;margin-top:10px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<section id="p-today">
+  <div class="card">
+    <input type="date" id="day">
+    <div id="summary"></div>
+  </div>
+  <div class="card">
+    <h2>新增飲食</h2>
+    <label class="btn">拍照<input type="file" id="cam" accept="image/*" capture="environment" hidden></label>
+    <label class="btn alt">從相簿選<input type="file" id="album" accept="image/*" hidden></label>
+    <img id="preview" alt="餐點照片" hidden>
+    <label for="desc">說明（可只打字，不拍照）</label>
+    <textarea id="desc" rows="2" placeholder="例：雞腿便當，飯吃一半，沒喝湯"></textarea>
+    <button id="analyze">估算熱量</button>
+    <button id="manual" class="alt">手動輸入</button>
+    <div id="msg" class="sub" role="status"></div>
+  </div>
+  <div class="card" id="draftCard" hidden>
+    <h2>確認份量</h2>
+    <div id="draft"></div>
+    <p id="draftSum"></p>
+    <button id="saveDraft">存檔</button>
+    <button id="dropDraft" class="alt">放棄</button>
+  </div>
+  <div class="card"><h2>當日紀錄</h2><div id="list"></div></div>
+</section>
+
+<section id="p-weight">
+  <div class="card">
+    <h2>記錄今天體重</h2>
+    <label for="w">體重（公斤）</label>
+    <input id="w" type="number" step="0.1" inputmode="decimal">
+    <button id="saveW">存檔</button>
+  </div>
+  <div class="card"><h2>趨勢</h2><div id="wInfo"></div></div>
+</section>
+
+<section id="p-set">
+  <div class="card">
+    <h2>身體參數</h2>
+    <label for="sex">性別</label>
+    <select id="sex"><option value="m">男</option><option value="f">女</option></select>
+    <label for="age">年齡（18 歲以上）</label><input id="age" type="number" inputmode="numeric">
+    <label for="height">身高（公分）</label><input id="height" type="number" inputmode="decimal">
+    <label for="weight">目前體重（公斤）</label><input id="weight" type="number" step="0.1" inputmode="decimal">
+    <label for="goal">目標體重（公斤）</label><input id="goal" type="number" step="0.1" inputmode="decimal">
+    <label for="act">活動量</label>
+    <select id="act">
+      <option value="1.2">久坐，幾乎不運動</option>
+      <option value="1.375">每週運動 1～3 天</option>
+      <option value="1.55">每週運動 3～5 天</option>
+      <option value="1.725">每週運動 6～7 天</option>
+    </select>
+    <label for="deficit">每日減少熱量</label>
+    <select id="deficit">
+      <option value="300">300 大卡（較溫和）</option>
+      <option value="400">400 大卡</option>
+      <option value="500">500 大卡</option>
+      <option value="0">0（維持體重）</option>
+    </select>
+    <button id="saveP">儲存</button>
+    <div id="calc" class="sub"></div>
+  </div>
+  <div class="card">
+    <h2>Gemini 金鑰</h2>
+    <input id="key" type="password" autocomplete="off" aria-label="Gemini API 金鑰">
+    <button id="saveK">儲存金鑰</button>
+    <div id="kMsg" class="sub">只存在這支手機，不會放進備份檔。</div>
+  </div>
+  <div class="card">
+    <h2>備份</h2>
+    <button id="exp">匯出</button>
+    <label class="btn alt">匯入<input type="file" id="imp" accept=".json,application/json" hidden></label>
+  </div>
+</section>
+</main>
+<nav>
+  <button data-p="today">今日</button>
+  <button data-p="weight">體重</button>
+  <button data-p="set">設定</button>
+</nav>
+
+<script>
+const MODEL = 'gemini-3.8-flash';
+const $ = id => document.getElementById(id);
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem('diet_' + k)) ?? d; } catch { return d; } };
+const save = (k, v) => localStorage.setItem('diet_' + k, JSON.stringify(v));
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const num = v => Math.max(0, Number(v) || 0);
+const pad = n => String(n).padStart(2, '0');
+const dkey = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const NUT = ['kcal', 'protein', 'carb', 'fat'];
+
+let profile = load('profile', null);
+let meals = load('meals', []);
+let weights = load('weights', {});
+let day = dkey(), lastToday = day, photo = null, draft = [];
+
+function show(p) {
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'p-' + p));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.p));
+
+const validProfile = p => ['m', 'f'].includes(p.sex) &&
+  ['age', 'height', 'weight', 'goal', 'act', 'deficit'].every(k => typeof p[k] === 'number') &&
+  p.age >= 18 && p.age <= 100 && p.height >= 120 && p.height <= 230 &&
+  p.weight >= 30 && p.weight <= 300 && p.goal >= 30 && p.goal <= 300 &&
+  p.act >= 1.2 && p.act <= 1.725 && p.deficit >= 0 && p.deficit <= 500;
+
+function target() {
+  if (!profile) return null;
+  const p = profile;
+  const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === 'm' ? 5 : -161);
+  const tdee = bmr * p.act;
+  const floor = p.sex === 'm' ? 1500 : 1200;
+  const lowGoal = p.goal / (p.height / 100) ** 2 < 18.5;
+  const cut = lowGoal || p.weight <= p.goal ? 0 : p.deficit;
+  const kcal = Math.max(floor, tdee - cut);
+  return { bmr: Math.round(bmr), tdee: Math.round(tdee), kcal: Math.round(kcal),
+           protein: Math.round(p.goal * 1.6), lowGoal };
+}
+
+const sum = items => items.reduce((a, i) => {
+  NUT.forEach(k => a[k] += num(i[k]));
+  return a;
+}, { kcal: 0, protein: 0, carb: 0, fat: 0 });
+
+const macro = s => `蛋白質 ${Math.round(s.protein)}g・碳水 ${Math.round(s.carb)}g・脂肪 ${Math.round(s.fat)}g`;
+
+function renderToday() {
+  $('day').value = day;
+  const today = meals.filter(m => m.day === day);
+  const s = sum(today), t = target();
+  if (t) {
+    const left = t.kcal - Math.round(s.kcal);
+    $('summary').innerHTML =
+      `<div class="sub" style="margin-top:10px">${left >= 0 ? '還可以吃' : '超過目標'}</div>
+       <div class="big">${Math.abs(left)} 大卡</div>
+       <div class="bar"><div style="width:${Math.min(100, s.kcal / t.kcal * 100)}%"></div></div>
+       <div>已吃 ${Math.round(s.kcal)} / ${t.kcal} 大卡</div>
+       <div class="sub">${macro(s)}（蛋白質目標 ${t.protein}g）</div>`;
+  } else {
+    $('summary').innerHTML = '<p>請先到「設定」填寫身體參數。</p>';
+  }
+  $('list').innerHTML = today.length ? today.map(m =>
+    `<div class="item"><div class="row"><b>${esc(m.name)}</b><button class="alt" data-del="${esc(m.id)}">刪除</button></div>
+     <div class="sub">${m.g ? Math.round(num(m.g)) + 'g・' : ''}${Math.round(num(m.kcal))} 大卡・${macro(sum([m]))}</div></div>`
+  ).join('') : '<p class="sub">還沒有紀錄。</p>';
+}
+$('list').onclick = e => {
+  const id = e.target.dataset.del;
+  if (!id || !confirm('刪除這筆紀錄？')) return;
+  meals = meals.filter(m => String(m.id) !== id);
+  save('meals', meals);
+  renderToday();
+};
+$('day').onchange = e => { day = e.target.value || dkey(); renderToday(); };
+
+async function pick(e) {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const bmp = await createImageBitmap(f);
+    const r = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * r);
+    c.height = Math.round(bmp.height * r);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    photo = c.toDataURL('image/jpeg', 0.8);
+    $('preview').src = photo;
+    $('preview').hidden = false;
+    $('msg').textContent = '';
+  } catch {
+    $('msg').textContent = '這張照片無法讀取，請換一張。';
+  }
+}
+$('cam').onchange = pick;
+$('album').onchange = pick;
+
+const PROMPT = `你是營養估算助手，使用者在台灣。請依照片和說明，列出使用者實際吃下的每項食物。
+規則：
+- name 用繁體中文；grams 是可食部分的估計克數；kcal 是大卡；protein、carb、fat 是克。
+- 營養數值是該項食物整份的量，不是每 100 克。
+- 使用者的說明優先於照片，例如「飯吃一半」就只算一半。
+- 考慮烹調用油、醬汁和含糖飲料，並用餐具大小判斷份量。
+- note 用一句話說明最不確定的地方。沒有食物時 items 回傳空陣列。
+使用者說明：`;
+
+const N = { type: 'NUMBER' }, S = { type: 'STRING' };
+const SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    items: { type: 'ARRAY', items: {
+      type: 'OBJECT',
+      properties: { name: S, grams: N, kcal: N, protein: N, carb: N, fat: N },
+      required: ['name', 'grams', 'kcal', 'protein', 'carb', 'fat']
+    } },
+    note: S
+  },
+  required: ['items', 'note']
+};
+
+async function askGemini(text, image) {
+  const parts = [{ text: PROMPT + (text || '無') }];
+  if (image) parts.push({ inline_data: { mime_type: 'image/jpeg', data: image.split(',')[1] } });
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': load('key', '') },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: SCHEMA,
+        thinkingConfig: { thinkingLevel: 'LOW' }
+      }
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const hint = { 401: '金鑰無效', 402: '預付餘額不足', 403: '金鑰沒有權限',
+                   404: '找不到模型', 429: '額度或次數已用完，請稍後再試', 503: 'Gemini 忙碌中，請稍後再試' }[res.status] || '請求失敗';
+    throw new Error(`${hint}（${res.status}）${data.error?.message || ''}`);
+  }
+  const out = (data.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+  if (!out) throw new Error('Gemini 沒有回傳結果，請再試一次。');
+  return JSON.parse(out);
+}
+
+$('analyze').onclick = async () => {
+  const text = $('desc').value.trim();
+  if (!load('key', '')) { $('msg').textContent = '請先到「設定」貼上 Gemini 金鑰。'; return; }
+  if (!photo && !text) { $('msg').textContent = '請拍照或輸入說明。'; return; }
+  $('analyze').disabled = true;
+  $('msg').textContent = '估算中…';
+  try {
+    const r = await askGemini(text, photo);
+    draft = (r.items || []).map(i => {
+      const g = Math.max(1, Math.round(num(i.grams)));
+      return { name: i.name, g0: g, g, kcal: num(i.kcal), protein: num(i.protein), carb: num(i.carb), fat: num(i.fat) };
+    });
+    $('msg').textContent = draft.length ? (r.note || '') : '沒有辨識到食物，請補充說明再試。';
+    renderDraft();
+  } catch (err) {
+    $('msg').textContent = '失敗：' + err.message;
+  } finally {
+    $('analyze').disabled = false;
+  }
+};
+
+const scaled = i => {
+  const o = { name: i.name, g: i.g };
+  NUT.forEach(k => o[k] = i[k] * i.g / i.g0);
+  return o;
+};
+function draftTotals() {
+  draft.forEach((i, n) => {
+    const el = $('dv' + n);
+    if (el) el.textContent = `${i.g}g・${Math.round(scaled(i).kcal)} 大卡`;
+  });
+  const s = sum(draft.map(scaled));
+  $('draftSum').textContent = `合計 ${Math.round(s.kcal)} 大卡・${macro(s)}`;
+}
+function renderDraft() {
+  $('draftCard').hidden = !draft.length;
+  $('draft').innerHTML = draft.map((i, n) =>
+    `<div class="item"><div class="row"><b>${esc(i.name)}</b><button class="alt" data-rm="${n}">移除</button></div>
+     <div class="sub" id="dv${n}"></div>
+     <input type="range" min="0" max="${Math.max(50, i.g0 * 3)}" value="${i.g}" data-n="${n}" aria-label="${esc(i.name)} 克數"></div>`
+  ).join('');
+  draftTotals();
+}
+$('draft').oninput = e => {
+  if (e.target.dataset.n === undefined) return;
+  draft[e.target.dataset.n].g = Number(e.target.value);
+  draftTotals();
+};
+$('draft').onclick = e => {
+  if (e.target.dataset.rm === undefined) return;
+  draft.splice(Number(e.target.dataset.rm), 1);
+  renderDraft();
+};
+function clearDraft() {
+  draft = [];
+  photo = null;
+  $('preview').hidden = true;
+  $('preview').removeAttribute('src');
+  $('desc').value = '';
+  $('msg').textContent = '';
+  renderDraft();
+}
+$('dropDraft').onclick = clearDraft;
+const newId = () => Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+$('saveDraft').onclick = () => {
+  draft.filter(i => i.g > 0).forEach(i => meals.push({ id: newId(), day, ...scaled(i) }));
+  save('meals', meals);
+  clearDraft();
+  renderToday();
+};
+$('manual').onclick = () => {
+  const name = prompt('食物名稱');
+  if (!name) return;
+  const k = prompt('熱量（大卡）');
+  if (k === null) return;
+  const kcal = Number(k);
+  if (!(kcal > 0)) { alert('請輸入大於 0 的數字。'); return; }
+  const pr = prompt('蛋白質（克），不知道可留空');
+  if (pr === null) return;
+  const protein = num(pr);
+  meals.push({ id: newId(), day, name, g: 0, kcal, protein, carb: 0, fat: 0 });
+  save('meals', meals);
+  renderToday();
+};
+
+function avg(from, to) {
+  const v = [];
+  for (let i = from; i < to; i++) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    if (weights[dkey(d)]) v.push(num(weights[dkey(d)]));
+  }
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+}
+function renderWeight() {
+  const a = avg(0, 7), b = avg(7, 14);
+  const rows = Object.keys(weights).sort().reverse().slice(0, 14);
+  $('wInfo').innerHTML =
+    (a ? `<div class="big">${a.toFixed(1)} kg</div><div class="sub">最近 7 日平均</div>` : '<p class="sub">最近 7 日沒有紀錄。</p>') +
+    (a && b ? `<p>比前一週 ${a - b > 0 ? '+' : ''}${(a - b).toFixed(1)} kg</p>` : '') +
+    rows.map(d => `<div class="item row"><span>${esc(d)}</span><b>${num(weights[d]).toFixed(1)} kg</b></div>`).join('');
+}
+$('saveW').onclick = () => {
+  const w = Number($('w').value);
+  if (!(w >= 30 && w <= 300)) { alert('請輸入 30～300 之間的體重。'); return; }
+  weights[dkey()] = w;
+  save('weights', weights);
+  if (profile) { profile.weight = w; save('profile', profile); }
+  $('w').value = '';
+  renderAll();
+};
+
+function renderProfile() {
+  if (profile) ['sex', 'age', 'height', 'weight', 'goal', 'act', 'deficit'].forEach(k => $(k).value = profile[k]);
+  const t = target();
+  $('calc').textContent = t
+    ? `基礎代謝 ${t.bmr}・每日消耗約 ${t.tdee}・目標 ${t.kcal} 大卡` +
+      (t.lowGoal ? '。目標體重低於健康範圍（BMI 18.5），因此不計算減重熱量，請調整目標。' : '')
+    : '';
+}
+$('saveP').onclick = () => {
+  const p = { sex: $('sex').value };
+  ['age', 'height', 'weight', 'goal', 'act', 'deficit'].forEach(k => p[k] = Number($(k).value));
+  if (!validProfile(p)) {
+    alert('請檢查數字是否正確（年齡需滿 18 歲）。');
+    return;
+  }
+  profile = p;
+  save('profile', p);
+  renderAll();
+};
+$('saveK').onclick = () => {
+  const k = $('key').value.trim();
+  if (!k) return;
+  save('key', k);
+  $('key').value = '';
+  $('kMsg').textContent = '金鑰已儲存在這支手機。';
+};
+
+$('exp').onclick = () => {
+  const blob = new Blob([JSON.stringify({ profile, meals, weights }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `diet-${dkey()}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$('imp').onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.meals) || !d.meals.every(m => m && m.id && typeof m.day === 'string' && typeof m.name === 'string') ||
+        !d.weights || typeof d.weights !== 'object' || Array.isArray(d.weights) ||
+        !Object.values(d.weights).every(w => w >= 30 && w <= 300) ||
+        (d.profile && !validProfile(d.profile))) throw 0;
+    if (!confirm('匯入會取代目前所有紀錄，要繼續嗎？')) return;
+    ({ meals, weights } = d);
+    profile = d.profile || null;
+    save('meals', meals);
+    save('weights', weights);
+    save('profile', profile);
+    renderAll();
+    alert('匯入完成。');
+  } catch {
+    alert('檔案格式不正確。');
+  }
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || lastToday === dkey()) return;
+  if (day === lastToday && !draft.length) day = dkey();
+  lastToday = dkey();
+  renderAll();
+});
+
+function renderAll() { renderToday(); renderWeight(); renderProfile(); }
+navigator.storage?.persist?.();
+if (load('key', '')) $('kMsg').textContent = '金鑰已儲存在這支手機。';
+renderAll();
+show(profile ? 'today' : 'set');
+</script>
+</body>
+</html>
